@@ -111,10 +111,43 @@ Symmetric SNE affinity & 184,844 & 67.04\% \\
 Figure~\ref{fig:topology}d shows a right-skewed distribution. A claim about a power-law tail requires a discrete cutoff and exponent, a goodness-of-fit check, and comparison with competing distributions \cite{powerlaw}. Hub tracking below examines how individual high-degree tracks acquire their links.
 
 \clearpage
+\section{PCA sensitivity on the full corpus}
+
+We compared the 64 unwhitened principal components with all 148 standardized and group-scaled descriptors on the same 55,607 tracks. Each representation used the same exact SNE procedure, perplexity 30 and the same union-kNN rule. We recomputed the per-track bandwidths in the corresponding distance space and swept $k=2,\ldots,64$.
+
+\resultfigure{assets/pca-comparison.pdf}{With and without PCA on the same corpus. (a) Tracks outside the largest connected component. (b) Share with degree at or above the threshold, on a logarithmic scale. (c) Cumulative local clustering at fixed $k=6$, zoomed to coefficients below 0.42. (d) Shared directed choices across the two representations for Euclidean ranking and for SNE ranking.}{fig:pca-comparison}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Full-corpus graph statistics at the common connectivity threshold, $k=6$.}
+\label{tab:pca-comparison}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Metric & 64 PCs & 148 features, no PCA \\
+\midrule
+Undirected edges & 221,025 & 224,180 \\
+Median / maximum degree & 7 / 48 & 7 / 61 \\
+Tracks with degree $\ge 30$ & 69 & 144 \\
+Mean local clustering & 0.11960 & 0.12038 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\lead{Connectivity and local structure}
+Both graphs first connected at $k=6$. The same six versions of two OnionAudioProduction tracks were outside the largest component at $k=5$, and five of the six links that joined them to the main component at $k=6$ were shared. The clustering distributions nearly coincide. The degree tail extends further without PCA, even though the median degree remains seven.
+
+\lead{Neighbors and hubs}
+At $k=6$, 84.92\% of directed SNE choices were shared, and 18 of the 22 top-degree tracks in each condition were common, including cutoff ties. Tedjep Soulful House's \textit{No Matter You Are from} rose from degree 48 to 56 and moved from rank 1 to 2. Dieter Werner's \textit{\.{Z}elazna droga (Iron road)} rose from degree 39 to 61 and moved from rank 10 to 1.
+
+\lead{Why global variance retention can hide a local effect}
+PCA retained 95.17\% of overall variance. The median share of squared distance lost to the omitted components was 4.80\% among 50,000 randomly sampled track pairs, 12.26\% among shared SNE neighbors, and 15.56\% among neighbors selected only after PCA. The overall variance rate therefore understates how much the omitted directions contributed to many local distances.
+
+\clearpage
 \section{Hub formation and community roles}
 
 \lead{Tracking the same tracks across graphs}
-We defined candidate hubs as the tracks in the top 20 by undirected degree, including all ties at the cutoff. At $k=6$, 22 tracks qualified, with degrees of 36--48, and 16 also qualified in both SNE $k=5$ and SNE $k=7$. The two $k=5$ rules shared 13 candidates out of 29 in their union. Across those 29 tracks, the median Jaccard overlap of the two neighbor sets was 0.506.
+We defined candidate hubs as the tracks in the top 20 by undirected degree, including all ties at the cutoff. In the 64-PC SNE graph at $k=6$, 22 tracks qualified, with degrees of 36--48, and 16 also qualified in both SNE $k=5$ and SNE $k=7$. The two $k=5$ rules shared 13 candidates out of 29 in their union. Across those 29 tracks, the median Jaccard overlap of the two neighbor sets was 0.506.
 
 \lead{Why hub degree fell}
 For a track $i$, write its undirected degree as $d_i=k+a_i-r_i$, where $a_i$ is how many tracks selected it and $r_i$ is how many of its own selections were reciprocated. Among the 20 highest-degree tracks in the Euclidean $k=5$ graph, reselection reduced total degree by 703. A loss of 698 incoming choices and a gain of five reciprocated choices account for that change. Tedjep Soulful House's \textit{No Matter You Are from} went from 77 incoming choices to 39 and kept five reciprocal choices. It still ranked first in the SNE $k=5$ graph. Figure~\ref{fig:hub}a shows this and two other cases.
@@ -169,10 +202,10 @@ Timbre alone and full RTP gave nearly the same genre and instrument lifts (Figur
 
 \section{Conclusions}
 
-At full scale, genre information is strongest among the closest tracks and remains detectable in mixed Leiden communities. In the same graph, a few internally connected artist groups dominate the low spectral coordinates. The hub comparison explains changes in the head of the degree distribution. SNE's symmetric affinity redirects incoming choices as the two endpoints' local neighborhoods change the ranking.
+At full scale, genre information is strongest among the closest tracks and remains detectable in mixed Leiden communities. In the same graph, a few internally connected artist groups dominate the low spectral coordinates. The hub comparison explains changes in the head of the degree distribution. SNE redirects incoming choices, and PCA changes the degree tail even at the same connectivity threshold.
 
 \lead{Scope and next comparisons}
-The pilot and full run differ in sampling, features, PCA, and edge rules. The tag comparisons describe their sampled neighborhoods. A full-corpus comparison with and without PCA can test the effect of representation compression. Excluding same-artist neighbors during graph construction can test the role of those groups in spectral localization. The degree-tail question remains open.
+The pilot and full run differ in sampling, features, PCA, and edge rules. The tag comparisons describe their sampled neighborhoods. Excluding same-artist neighbors during graph construction can test the role of those groups in spectral localization. The degree-tail question remains open.
 
 \lead{Team contributions}
 Han Jia developed the full-corpus extension, including expanded features, SNE graph construction, and structural and community analyses. Yi Jin developed the original 2,000-track Gaussian graph pipeline and its connectivity and Laplacian analysis.
