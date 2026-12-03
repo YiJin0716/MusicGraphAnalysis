@@ -1,0 +1,193 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.78in]{geometry}
+\usepackage{amsmath,booktabs,graphicx}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\projecttitle}{RTP-Based Acoustic Music Similarity Graphs}
+\hypersetup{pdftitle={\projecttitle},pdfauthor={Han Jia, Yi Jin}}
+\setlength{\parindent}{0pt}
+\DeclareMathSizes{10.25}{10.95}{8}{6}
+\setlength{\parskip}{0.32em}
+\setlength{\emergencystretch}{1em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 3pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{1pt}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}%
+  {-1.6ex plus -.4ex minus -.2ex}{.55ex plus .2ex}{\normalfont\large\bfseries}}
+\renewcommand{\@seccntformat}[1]{\csname the#1\endcsname.\enspace}
+\makeatother
+\newcommand{\lead}[1]{\textbf{#1.}\enspace}
+\newcommand{\resultfigure}[3]{%
+  \begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}
+    \small
+    \caption{#2}\label{#3}
+  \end{figure}%
+}
+
+\begin{document}
+\fontsize{10.25}{11.9}\selectfont
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+{\centering
+  {\LARGE\bfseries \projecttitle\par}
+  \vspace{2pt}
+  {\large Final Project Report\par}
+  {\normalsize Han Jia, Yi Jin\par}
+}
+
+\section{Project goal and research question}
+
+Do communities in an acoustic music similarity graph align with human-defined genres? Our starting intuition was that tracks sharing tags such as rock, pop, or classical would tend to lie closer in rhythm, timbre, and pitch (RTP) feature space and connect more densely in the graph. Genre tags were held out of graph construction so we could assess this intuition afterward.
+
+Our 2,000-track pilot found two comparably sized spectral groups whose genre mixes differed. We scaled up to test whether this pattern persisted with more acoustic features and track-specific affinities. We also asked whether some tracks accumulate unusually many links and whether the degree tail follows a power law. At full scale, the spectral split was highly uneven and genre agreement was strongest at local scales. The degree-tail question remains open.
+
+\section{Dataset}
+
+The pilot used 2,000 tracks by 673 artists drawn from the MTG-Jamendo mood/theme subset \cite{jamendo}. The full-corpus run used 55,607 tracks by 3,565 artists with feature data. We expanded the 100 original Essentia/AcousticBrainz descriptors \cite{acousticbrainz} to 148, adding spectral contrast and dynamics, chord and tonality information, beat-band loudness, and beat timing. The expanded representation has 39 timbre, 100 pitch, and 9 rhythm columns.
+
+\section{Work completed}
+
+\lead{Representation and affinities}
+We standardized each feature, scaled each group by the inverse square root of its size, and ran unwhitened PCA. We retained 64 components, the smallest dimension that preserved at least 95\% of overall variance, 95\% of group-balanced variance in the original features, and 90\% per expanded group. The corresponding retention rates were 95.17\%, 95.18\%, and 94.79\% (timbre), 90.83\% (pitch), and 99.88\% (rhythm).
+
+For Euclidean distance $d_{ij}$ between PCA vectors, Equation~\eqref{eq:gaussian} gives the global Gaussian baseline. The bandwidth $\sigma=1.14989$ is the median tenth-nearest-neighbor distance. Equation~\eqref{eq:sne} defines the SNE-inspired affinity \cite{sne}. Each bandwidth $\sigma_i$ was fit to perplexity 30 over all other tracks. Both similarities have zero diagonals.
+\begin{equation}
+ G_{ij}=\exp\!\left(-\frac{d_{ij}^2}{2\sigma^2}\right),\qquad i\ne j .
+ \label{eq:gaussian}
+\end{equation}
+\begin{equation}
+ p(j\mid i)=\frac{\exp[-d_{ij}^2/(2\sigma_i^2)]}
+                  {\sum_{\ell\ne i}\exp[-d_{i\ell}^2/(2\sigma_i^2)]},
+ \qquad
+ S_{ij}=\tfrac12\bigl[p(j\mid i)+p(i\mid j)\bigr],\qquad i\ne j .
+ \label{eq:sne}
+\end{equation}
+
+\lead{Graph construction}
+For each $k=2,\ldots,64$, we ranked neighbors using $S_{ij}$ from Equation~\eqref{eq:sne}. A weighted edge with $A_{ij}=S_{ij}$ was kept whenever either endpoint selected the other. The $k=5$ comparison applied those same weights to Euclidean-selected edges so we could isolate the effect of changing the neighbor rule. We used the first connected graph, $k=6$, for the remaining analyses.
+
+\lead{Spatial embedding}
+We computed the 33 lowest eigenpairs of the weighted normalized Laplacian in Equation~\eqref{eq:laplacian}. Here $D_{ii}$ is the sum of weights incident to track $i$. We ranked nontrivial eigenvalues by their smaller gap to an immediate neighbor in the spectrum, used the sign of the selected eigenvector to find connected nodal domains, and plotted each track using $(q_2(i),q_3(i),q_4(i))$.
+\begin{equation}
+ L=I-D^{-1/2}AD^{-1/2},\qquad D_{ii}=\sum_j A_{ij}.
+ \label{eq:laplacian}
+\end{equation}
+
+\lead{Non-spatial community detection}
+We ran weighted Leiden \cite{leiden,rb} directly on $A$ using modularity with a weighted-degree null model. We kept the best partition at each of 33 resolutions ($\gamma=0.25$ to 8) after 20 iterations per seed, using five seeds at $\gamma=1$ and three elsewhere. We profiled the communities and built a dashboard to compare memberships across resolutions.
+
+\clearpage
+\section{Results}
+
+\lead{Connectivity and local structure}
+At $k=2$, the SNE graph contained 252 components, but 54,710 of the 55,607 tracks were already in the largest one. Six tracks remained outside it at $k=5$. At $k=6$ the graph first connected, with 221,025 edges (Figure~\ref{fig:topology}a).
+
+Undirected degree on the $k=6$ graph ranged from 6 to 48 with a median of 7. Tracks with degree 6--8 made up 74.31\% of the collection (Figure~\ref{fig:topology}b). The unweighted local clustering coefficient $C$ measures the fraction of a track's neighbor pairs that are adjacent. It averaged 0.1196, and 86.41\% of tracks had $C\le0.20$ (Figure~\ref{fig:topology}c). Broad connectivity coexisted with limited local triangle closure.
+
+\resultfigure{assets/graph-structure.pdf}{Topology across the connectivity threshold and at $k=6$. Panel (a) counts tracks outside the largest component on a logarithmic scale above one. Panels (b) and (c) show the degree distribution and cumulative local clustering. Panel (d) shows the empirical degree tail on log--log axes.}{fig:topology}
+
+\lead{Controlled neighbor comparison}
+Table~\ref{tab:edges} compares two $k=5$ graphs with identical PCA inputs and SNE weights on retained edges. SNE reselection preserved 73.79\% of directed choices, and the same six tracks remained outside the largest component. It more than doubled the share of choices reciprocated by the other endpoint. Each reciprocal pair yields a single undirected edge, so the graph had fewer edges.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Neighbor selection at $k=5$. Both graphs use SNE weights.}
+\label{tab:edges}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Neighbor ranking & Undirected edges & Reciprocated selections \\
+\midrule
+Euclidean distance & 236,259 & 30.05\% \\
+Symmetric SNE affinity & 184,844 & 67.04\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\lead{Feature-group comparison}
+We compared Euclidean top-10 neighbors from different artists for rhythm, timbre, pitch, and full RTP before PCA. A separate sample of 2,000 tracks came from the 18.91\% of the corpus with genre, instrument, and mood/theme tags. Relative to random targets, timbre alone and full RTP gave similar genre lifts (15.48 and 15.05 percentage points). Full RTP also raised instrument and mood/theme agreement by 14.70 and 4.25 points above their respective baselines.
+
+\lead{Degree-tail analysis in progress}
+The histogram is right-skewed, and Figure~\ref{fig:topology}d shows how quickly the tail thins. We have yet to estimate a discrete power-law cutoff and exponent, test goodness of fit, or compare plausible alternatives \cite{powerlaw}.
+% Add the fitted cutoff, exponent, tail sample size, goodness-of-fit result, and
+% comparison with alternative models here. Insert a labeled fit figure or table
+% if needed, and reference it in the text. Revisit the conclusion after testing.
+
+\clearpage
+\lead{Spectral embedding}
+For the Laplacian in Equation~\eqref{eq:laplacian}, $\lambda_2=0.003915$ maximized the smaller adjacent eigengap. The two sign-induced subgraphs were connected, with 54,946 and 661 tracks across 2,411 boundary edges and a normalized cut of 0.3172. In the pilot's 1,997-track component, the corresponding sign split had 963 and 1,034 tracks. This comparison combines changes in scale, track composition, features, and graph construction.
+
+In Figure~\ref{fig:embedding}, most tracks crowd near the origin. On each axis, the ten largest absolute coordinates capture over 99.95\% of the squared mass. For each axis, a different Leiden community of two to four tracks by one artist contains at least 99.67\% of its squared mass. Only 0.40--0.52\% of those communities' incident weight leads outside, compared with 17.54\% across the graph, although all nine tracks have above-median weighted degree. The same groups still dominate at $k=10$, using the $k=6$ memberships. Colors in the zoom follow the sign of $q_2$.
+
+\resultfigure{assets/spectral-embedding.pdf}{Two views of the same $k=6$ Laplacian embedding. The full view includes all 55,607 tracks. The zoom shows 54,386 tracks inside the central 99\% of all three axes, in units of $10^{-5}$. Blue and orange indicate the two sign domains of $q_2$.}{fig:embedding}
+
+\lead{Direct graph communities}
+At $\gamma=1$, the selected Leiden partition had 301 communities, weighted modularity 0.7843, and 82.46\% of the total edge weight within communities. The largest community held 4,238 tracks. There were 163 two-track communities, accounting for only 0.59\% of all tracks.
+
+Figure~\ref{fig:leiden} shows how the largest community shrinks with increasing resolution. Across seeds at $\gamma=1$, the median adjusted Rand index was 0.486, where 1 denotes identical memberships. Among the 30 largest baseline communities, the median best-match Jaccard overlap was 0.477 at $\gamma=0.95$ and 0.521 at $\gamma=1.05$. The pre-PCA community profiles also differed in beat-band loudness, spectral contrast, and pitch-class profile entropy, all features used to build the graph.
+
+\resultfigure{assets/leiden-resolution.pdf}{Weighted Leiden partitions across the resolution sweep. The dashed line marks $\gamma=1$. The largest community fell from 19,017 tracks at $\gamma=0.25$ to 490 at $\gamma=8$.}{fig:leiden}
+
+\clearpage
+\section{Musical interpretation}
+
+\lead{Genre agreement}
+Among 50,000 cross-artist pairs, the median PCA distance was 3.7\% shorter for pairs sharing a genre, with substantial overlap between distributions. Across 2,000 queries, cross-artist genre sharing fell from 42.05\% at PCA top-1 to 36.78\% at top-50 (20.44\% at random). At exactly one and two graph hops it was 38.19\% and 34.65\%. Among edges joining tagged tracks by different artists, 39.39\% within communities shared a genre, versus 34.52\% between them (Figure~\ref{fig:genre}a).
+
+\lead{Community profiles}
+Weighting artists equally, C01 was 55.5\% electronic and C13 was 38.5\% classical, 1.91 and 5.24 times their corpus baselines (Figure~\ref{fig:genre}b). C01's best matches at $\gamma=0.95$ and 1.05 remained 55.2\% and 56.9\% electronic.
+
+\resultfigure{assets/genre-alignment.pdf}{Genre evidence for the $\gamma=1$ Leiden partition. Panel (a) includes edges with tagged tracks by different artists. Panel (b) shows four tags. For each tag, we average across artists the fraction of their labeled tracks carrying it. Tracks can carry multiple tags.}{fig:genre}
+
+\section{Conclusions}
+
+\lead{What we learned}
+RTP captures local genre similarity and other musical cues. Genre agreement weakens across wider neighborhoods, consistent with mixed full-corpus communities. Cultural traditions and regional or city music scenes may also shape genre, beyond the acoustic features we measured.
+
+\lead{Limitations}
+Sampling, features, PCA, and edge rules all changed since the pilot. The descriptive neighbor checks leave global genre separability and the role of instrument and mood in Leiden communities open. The degree tail remains untested.
+
+\lead{Possible improvements}
+Use artist-blocked resampling to quantify tag agreement and test a graph that excludes same-artist neighbors to assess spectral localization. Compare features and affinities on a fixed track set and complete the degree-tail fits.
+
+\lead{Team contributions}
+Han Jia developed the full-corpus extension, including expanded features, SNE graph construction, and structural and community analyses. Yi Jin developed the original 2,000-track Gaussian graph pipeline and its connectivity and Laplacian analysis.
+
+\begingroup
+\small
+\setlength{\parskip}{0pt}
+\begin{thebibliography}{6}
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\bibitem{jamendo}
+D. Bogdanov et al.
+\href{https://hdl.handle.net/10230/42015}{The MTG-Jamendo Dataset for Automatic Music Tagging}.
+ICML Music Discovery Workshop, 2019.
+\bibitem{acousticbrainz}
+A. Porter et al.
+\href{https://mtg.upf.edu/node/3320}{AcousticBrainz: A Community Platform for Gathering Music Information Obtained from Audio}.
+ISMIR, 2015.
+\bibitem{sne}
+G. E. Hinton and S. T. Roweis.
+\href{https://proceedings.neurips.cc/paper/2002/hash/6150ccc6069bea6b5716254057a194ef-Abstract.html}{Stochastic Neighbor Embedding}.
+NeurIPS, 2002.
+\bibitem{leiden}
+V. A. Traag, L. Waltman, and N. J. van Eck.
+\href{https://doi.org/10.1038/s41598-019-41695-z}{From Louvain to Leiden: guaranteeing well-connected communities}.
+\textit{Scientific Reports}, 9, 5233, 2019.
+\bibitem{rb}
+J. Reichardt and S. Bornholdt.
+\href{https://doi.org/10.1103/PhysRevE.74.016110}{Statistical mechanics of community detection}.
+\textit{Physical Review E}, 74, 016110, 2006.
+\bibitem{powerlaw}
+A. Clauset, C. R. Shalizi, and M. E. J. Newman.
+\href{https://doi.org/10.1137/070710111}{Power-law distributions in empirical data}.
+\textit{SIAM Review}, 51(4), 661--703, 2009.
+\end{thebibliography}
+\endgroup
+\end{document}
+
